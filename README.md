@@ -21,17 +21,22 @@ No claim of reproduction yet. Current results establish only that the SR-LFADS l
 | `sweep.py` | wandb sweep over `beta_u_max`, `beta_g0`, `lr`, `weight_decay`. |
 | `visualizations.ipynb` | Plots of factors / rates from trained checkpoints. |
 | `papers/` | Reference PDFs (MR-LFADS, LFADS). |
-| `claude_scripts/` | Exploratory scripts used to pick the MOs session set. |
+| `claude_scripts/` | Exploratory scripts used to pick the MOs session set. Includes `data.ipynb` (step-through of the `IBLMosDataset` pipeline with PCA viz cells), `survey_mos_pids.py` (REST-only Alyx survey), `verify_top_pids.py` (cluster-QC check), and `mos_pid_survey.json` (ranked output). |
 
 ## Data
 
 The repo does **not** ship any data. Spike data is pulled on-the-fly from IBL OpenAlyx with anonymous credentials. The primary session is `CSHL046` (churchlandlab):
 
-- EID `ba7fc4d0-0486-4415-9b12-3f13b1cff710`
-- 81 good-QC MOs clusters across layers 1/2/3/5/6a/6b
-- 449 trials after RT ≤ 1 s filter (581 raw)
+- EID `ba7fc4d0-0486-4415-9b12-3f13b1cff710`, probe00, `iblsorter` collection
+- 81 good-QC MOs clusters across layers 1 / 2/3 / 5 / 6a / 6b
+- 449 trials after filters (581 raw)
 
-First run downloads ~240 MB into `data/ONE/`. See `data.py` module docstring for the top-5 candidate sessions and their survey provenance.
+**Filter stack applied in `IBLMosDataset.__init__`:**
+- Cluster: `metrics.label >= 1.0` (passes all 3 IBL QC criteria) AND channel in MOs (any layer).
+- Trial: non-NaN `stimOn_times`/`firstMovement_times`/`feedback_times`, `firstMov > stimOn` (drop ~5% anticipatory), `RT <= 1.0 s`.
+- Window: 100 ms pre-stim + 1.5 s post-stim at 10 ms bins (→ 10 + 150 = 160 bins).
+
+Region selection rationale: MOs (secondary motor cortex) is the mouse analog of ALM used in the paper's real-data experiment (Chen et al. 2024), supporting direct hyperparameter porting. Session selection: ranked by good-QC MOs cluster count across all PASS-qc IBL sessions on the standard (non-opto) `ephysChoiceWorld` task — see `claude_scripts/survey_mos_pids.py` and `verify_top_pids.py`. First run downloads ~240 MB into `data/ONE/`. See `data.py` module docstring for the top-5 candidate sessions and their survey provenance, and [MEMORY.md](MEMORY.md) for gotchas encountered while building the pipeline (opto-task leaks, sorter path differences, ONE cache behavior, etc.).
 
 ## Setup
 
