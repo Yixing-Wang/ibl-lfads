@@ -1,0 +1,71 @@
+# ibl-lfads
+
+PyTorch implementation of **MR-LFADS** (Liu, Sacks & Golub, 2025, [arXiv:2506.19094](https://arxiv.org/abs/2506.19094)) applied to IBL electrophysiology (sorted spike) data.
+
+## Status
+
+**Partial implementation.** Currently:
+
+- **Single-region LFADS (SR-LFADS)** — implemented. Training pipeline, dataset, and sweep scaffolding are in place.
+- **Multi-region extension** — not yet built. Message passing between regions (paper Eqs. 7–8), structured KL (β_u = 10·β_m), and L2 on GRU recurrent weights are TODO.
+
+No claim of reproduction yet. Current results establish only that the SR-LFADS loss decreases below a constant-mean-rate Poisson baseline on a smoke-test run. See [MEMORY.md](MEMORY.md) for day-to-day status and `papers/` for the reference PDFs.
+
+## Repo layout
+
+| File | Purpose |
+|---|---|
+| `model.py` | `SingleRegionLFADS` (nn.Module), `single_region_lfads_loss`, `GaussianHead`. |
+| `data.py` | `IBLMosDataset` — loads an IBL session via ONE, filters to good-QC MOs neurons, bins spikes, stratified held-out neuron split. `TOP_CANDIDATES` dict lists the five highest-yield sessions. |
+| `train.py` | Training loop, KL warmup, ReduceLROnPlateau, checkpointing, wandb logging, co-smoothing R² on held-out neurons. |
+| `sweep.py` | wandb sweep over `beta_u_max`, `beta_g0`, `lr`, `weight_decay`. |
+| `visualizations.ipynb` | Plots of factors / rates from trained checkpoints. |
+| `papers/` | Reference PDFs (MR-LFADS, LFADS). |
+| `claude_scripts/` | Exploratory scripts used to pick the MOs session set. |
+
+## Data
+
+The repo does **not** ship any data. Spike data is pulled on-the-fly from IBL OpenAlyx with anonymous credentials. The primary session is `CSHL046` (churchlandlab):
+
+- EID `ba7fc4d0-0486-4415-9b12-3f13b1cff710`
+- 81 good-QC MOs clusters across layers 1/2/3/5/6a/6b
+- 449 trials after RT ≤ 1 s filter (581 raw)
+
+First run downloads ~240 MB into `data/ONE/`. See `data.py` module docstring for the top-5 candidate sessions and their survey provenance.
+
+## Setup
+
+```bash
+pip install torch numpy pandas scikit-learn tqdm wandb
+pip install ONE-api iblenv brainbox        # IBL data access
+```
+
+No `requirements.txt` or lockfile is pinned yet. Python 3.10+ assumed.
+
+Before any online run, either `wandb login` or `export WANDB_API_KEY=…`. Use `--wandb_mode disabled` for offline iteration. The hardcoded wandb entity (`DarwinNeuron`) in `train.py` / `sweep.py` is this project's wandb workspace — change it if you fork.
+
+## Running
+
+```bash
+# Smoke test (no wandb, 2 epochs, small batch)
+python train.py --wandb_mode disabled --n_epochs 2 --batch_size 8
+
+# Full run with defaults (wandb online, 250 epochs, CSHL046)
+python train.py
+
+# Random / Bayes sweep
+python sweep.py --count 40
+```
+
+See `TrainConfig` in [train.py](train.py) for all knobs and which are anchored to paper Table S1 vs. chosen by us.
+
+## Known deviations from the paper
+
+- **Alignment event.** Paper's Exp 4 alignment for training trials is unspecified; we use `stimOn_times`.
+- **Window.** Paper uses a 5 s fixed window on a task with fixed delay; IBL has no fixed delay, so we use `pre_time=0.10`, `post_time=1.50` and accept RT-tail truncation.
+- **Hyperparameter search.** Paper uses TPE over a larger HP space; we currently use random/bayes search on a smaller subset.
+- **L2 on recurrent weights** (paper Appendix A.1) not yet implemented.
+
+## License
+
+Not yet specified. Treat as all rights reserved until a license is added.
