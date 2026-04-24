@@ -36,7 +36,20 @@ The repo does **not** ship any data. Spike data is pulled on-the-fly from IBL Op
 - Trial: non-NaN `stimOn_times`/`firstMovement_times`/`feedback_times`, `firstMov > stimOn` (drop ~5% anticipatory), `RT <= 1.0 s`.
 - Window: 100 ms pre-stim + 1.5 s post-stim at 10 ms bins (→ 10 + 150 = 160 bins).
 
-Region selection rationale: MOs (secondary motor cortex) is the mouse analog of ALM used in the paper's real-data experiment (Chen et al. 2024), supporting direct hyperparameter porting. Session selection: ranked by good-QC MOs cluster count across all PASS-qc IBL sessions on the standard (non-opto) `ephysChoiceWorld` task — see `claude_scripts/survey_mos_pids.py` and `verify_top_pids.py`. First run downloads ~240 MB into `data/ONE/`. See `data.py` module docstring for the top-5 candidate sessions and their survey provenance, and [MEMORY.md](MEMORY.md) for gotchas encountered while building the pipeline (opto-task leaks, sorter path differences, ONE cache behavior, etc.).
+### Why MOs?
+
+1. **Direct alignment with the paper.** MR-LFADS's real-data experiment (paper Appendix F, p. 23) applies the model to **ALM** in mouse decision-task data (Chen et al. 2024, *Cell*). ALM ≡ MOs in Allen CCF (MOs2/3, MOs5, MOs6a). Using MOs on IBL means the paper's hyperparameters port most directly and the region's dynamics are the kind MR-LFADS was demonstrated on.
+2. **LFADS precedent.** Pandarinath et al. 2018 (*Nature Methods*) applied the original LFADS to monkey M1 / PMd with strong single-trial results — LFADS-family models are known to do well on motor-cortex data.
+3. **Task-relevant signals.** Steinmetz et al. 2019 (*Nature*) identified MOs as prominent in choice / action coding brain-wide in mouse; IBL brain-wide map paper (IBL et al. 2023 bioRxiv / *Nature*) reports reliable decoding of task variables in MOs.
+4. **Enough IBL coverage.** The Alyx survey found 75 non-opto `ephysChoiceWorld` PASS-qc insertions intersecting MOs — large candidate pool, not a thin selection.
+
+**Honest caveats** (not papering over):
+- Decision criterion was *"region the paper applied LFADS to + has IBL coverage"*, **not** *"region with the highest IBL decoding R²"*. Those could diverge. Exact per-region decoding numbers from the IBL brain-wide map paper were not pulled into this decision.
+- No prior published LFADS application to IBL specifically (absence-of-evidence, not evidence-of-absence).
+
+### Session-selection process
+
+Top-5 candidates were ranked by good-QC MOs cluster count across all PASS-qc IBL insertions on the standard (non-opto) `ephysChoiceWorld` task — full survey code in `claude_scripts/survey_mos_pids.py` (pure Alyx REST queries, no spike-data downloads) and `verify_top_pids.py` (loads only `clusters.metrics.pqt` + channel atlas to count good-QC clusters). First run downloads ~240 MB into `data/ONE/`. See `data.py` module docstring for the `TOP_CANDIDATES` dict and [MEMORY.md](MEMORY.md) for gotchas encountered while building the pipeline (opto-task leaks, sorter path differences, ONE cache behavior, etc.).
 
 ## Setup
 
